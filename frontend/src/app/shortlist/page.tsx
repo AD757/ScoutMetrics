@@ -51,8 +51,8 @@ function EntryRow({ entry, index, removingId, onRemove }: { entry: ShortlistEntr
             alt={entry.name}
             width={48}
             height={48}
+            quality={90}
             className="object-cover"
-            
           />
         ) : (
           <span>{initials}</span>

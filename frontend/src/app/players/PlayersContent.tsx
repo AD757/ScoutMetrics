@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { usePlayerSearch } from '@/features/players/hooks/usePlayerSearch';
 import { useFeaturedPlayers, FEATURED_PLAYER_LEAGUES } from '@/features/players/hooks/useFeaturedPlayers';
 import PlayerCard from '@/features/players/components/PlayerCard';
 import FeaturedPlayerCard from '@/features/players/components/FeaturedPlayerCard';
-import type { PlayerSearchResult } from '@/types/player';
 
 const LEAGUE_FILTERS = ['All', 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1'] as const;
 type LeagueFilter = typeof LEAGUE_FILTERS[number];
+
+function SkeletonCard() {
+  return (
+    <div className="bg-[#242424] rounded-xl overflow-hidden">
+      <div className="aspect-[3/4] skeleton" />
+    </div>
+  );
+}
 
 function SkeletonRow() {
   return (
@@ -30,126 +36,180 @@ export default function PlayersContent() {
   const initialQ = searchParams.get('q') ?? '';
   const [input, setInput] = useState(initialQ);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQ);
-  const [showDropdown, setShowDropdown] = useState(false);
   const [activeLeague, setActiveLeague] = useState<LeagueFilter>('All');
-  const containerRef = useRef<HTMLDivElement>(null);
 
-  // 300ms debounce for both autocomplete and full search
+  // 400ms debounce — slightly longer than before to reduce quota burn on fast typing
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(input);
-    }, 300);
+    const timer = setTimeout(() => setDebouncedQuery(input.trim()), 400);
     return () => clearTimeout(timer);
   }, [input]);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setShowDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
+  const isSearching = debouncedQuery.length >= 4;
 
-  const hasSearched = debouncedQuery.length >= 2;
-
-  const { data: searchResults, isLoading: searchLoading, isError: searchError } = usePlayerSearch(debouncedQuery);
+  const { data: searchResults, isLoading: searchLoading, isError: searchError, isFetching } = usePlayerSearch(debouncedQuery);
   const { players: featured, loading: featuredLoading } = useFeaturedPlayers();
-
-  const dropdownResults: PlayerSearchResult[] = (searchResults ?? []).slice(0, 8);
-  const showAutoDropdown = showDropdown && debouncedQuery.length >= 2;
 
   const filteredFeatured = activeLeague === 'All'
     ? featured
     : featured.filter(p => FEATURED_PLAYER_LEAGUES[p.externalPlayerId] === activeLeague);
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = input.trim();
+    if (q.length >= 4) {
+      router.push(`/players?q=${encodeURIComponent(q)}`, { scroll: false });
+    }
+  }
+
+  function handleClear() {
+    setInput('');
+    setDebouncedQuery('');
+    router.push('/players', { scroll: false });
+  }
+
+  const resultCount = searchResults?.length ?? 0;
+  const showResults = isSearching && !searchLoading;
+
   return (
     <main className="flex-1 bg-[#1a1a1a] min-h-screen">
-      <div className="max-w-[1200px] mx-auto px-6 pt-10 pb-6">
+      <div className="max-w-[1200px] mx-auto px-6 pt-10 pb-16">
+
+        {/* Page heading */}
         <h1
-          className="text-2xl md:text-3xl uppercase text-white mb-6"
+          className="text-2xl md:text-3xl uppercase text-white mb-2"
           style={{ fontFamily: 'var(--font-anton, sans-serif)' }}
         >
           Players
         </h1>
+        <p className="text-xs text-[#555555] uppercase tracking-widest mb-6">
+          Search the full API-Football database · 2023/24 season
+        </p>
 
-        <div ref={containerRef} className="relative mb-8">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              setShowDropdown(true);
-            }}
-            onFocus={() => setShowDropdown(true)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') setShowDropdown(false);
-            }}
-            placeholder="Search for a player..."
-            role="combobox"
-            aria-expanded={showAutoDropdown}
-            aria-controls="search-listbox"
-            aria-autocomplete="list"
-            className="bg-[#242424] border border-[#333333] focus:border-[#e1ff57] focus:outline-none focus:ring-0 rounded-none px-4 py-3 text-white placeholder-[#999999] w-full transition-colors duration-200"
-          />
+        {/* Search input */}
+        <form onSubmit={handleSubmit} className="relative mb-8">
+          <div className="flex items-stretch border border-[#333333] focus-within:border-[#e1ff57] transition-colors duration-200 rounded-xl overflow-hidden">
+            {/* Search icon */}
+            <div className="flex items-center pl-4 text-[#555555] flex-shrink-0">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </div>
 
-          {/* Autocomplete dropdown */}
-          {showAutoDropdown && (
-            <div key={debouncedQuery} id="search-listbox" role="listbox" className="absolute top-full left-0 right-0 mt-1 bg-[#242424] border border-[#333333] rounded-lg shadow-xl z-50 overflow-hidden">
-              {searchLoading && (
-                <div className="px-4 py-3 text-sm text-[#999999]">Searching…</div>
-              )}
-              {!searchLoading && dropdownResults.length === 0 && (
-                <div className="px-4 py-3 text-sm text-[#999999]">No players found</div>
-              )}
-              {dropdownResults.map((player, index) => (
-                <div
-                  key={player.externalPlayerId}
-                  role="option"
-                  aria-selected="false"
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-[#2a2a2a] cursor-pointer transition-colors opacity-0 animate-fade-up"
-                  style={{ animationDelay: `${index * 40}ms` }}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    router.push(`/players/${player.externalPlayerId}`);
-                    setShowDropdown(false);
-                  }}
-                >
-                  <div className="relative w-9 h-9 flex-shrink-0">
-                    {player.photoUrl ? (
-                      <Image
-                        src={player.photoUrl}
-                        alt={player.name}
-                        fill
-                        className="rounded-full object-cover bg-[#2a2a2a]"
-                        
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-[#999999] font-bold text-sm">
-                        {player.name.charAt(0)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">{player.name}</p>
-                    <p className="text-xs text-[#999999] truncate">
-                      {[player.position, player.clubName].filter(Boolean).join(' · ')}
+            <input
+              type="text"
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder="Search players by name…"
+              aria-label="Search players"
+              autoComplete="off"
+              className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 text-white placeholder-[#555555] px-3 py-3.5 text-sm"
+            />
+
+            {/* Spinner while fetching */}
+            {isFetching && (
+              <div className="flex items-center pr-3">
+                <div className="w-4 h-4 border-2 border-[#555555] border-t-[#e1ff57] rounded-full animate-spin" />
+              </div>
+            )}
+
+            {/* Clear button */}
+            {input.length > 0 && !isFetching && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="flex items-center pr-3 text-[#555555] hover:text-white transition-colors"
+                aria-label="Clear search"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path d="M1 1L13 13M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+
+            <button
+              type="submit"
+              className="bg-[#e1ff57] text-[#1a1a1a] font-bold px-5 text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all flex-shrink-0"
+            >
+              Search
+            </button>
+          </div>
+
+          {/* Search hint — only shown before first query */}
+          {!isSearching && (
+            <p className="text-[10px] text-[#444444] mt-2 uppercase tracking-widest">
+              Type at least 4 characters to search
+            </p>
+          )}
+        </form>
+
+        {/* ── SEARCH RESULTS ── */}
+        {isSearching && (
+          <>
+            {/* Loading skeleton */}
+            {searchLoading && (
+              <div>
+                {Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)}
+              </div>
+            )}
+
+            {/* Error state */}
+            {searchError && !searchLoading && (
+              <div className="text-center py-16">
+                <p className="text-[#ff4444] text-sm mb-2">Search unavailable right now.</p>
+                <p className="text-[#555555] text-xs">The API may be temporarily rate-limited. Try again shortly.</p>
+              </div>
+            )}
+
+            {/* Result count header + list */}
+            {showResults && !searchError && (
+              <>
+                {resultCount > 0 ? (
+                  <>
+                    <div className="flex items-center justify-between mb-4">
+                      <p className="text-xs uppercase tracking-widest text-[#999999]">
+                        {resultCount} result{resultCount !== 1 ? 's' : ''} for
+                        <span className="text-white ml-1">&ldquo;{debouncedQuery}&rdquo;</span>
+                      </p>
+                      <p className="text-[10px] text-[#444444] uppercase tracking-widest hidden sm:block">
+                        API-Football · 2023/24
+                      </p>
+                    </div>
+                    <div key={debouncedQuery}>
+                      {searchResults!.map((player, index) => (
+                        <PlayerCard
+                          key={player.externalPlayerId}
+                          player={player}
+                          index={index}
+                          showCompare
+                        />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-16">
+                    <p className="text-[#999999] text-sm mb-2">
+                      No players found for &ldquo;{debouncedQuery}&rdquo;
+                    </p>
+                    <p className="text-[#555555] text-xs">
+                      Try a different spelling or a shorter name fragment.
                     </p>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                )}
+              </>
+            )}
+          </>
+        )}
 
-        {/* Featured players — shown when no search query */}
-        {!hasSearched && (
+        {/* ── FEATURED PLAYERS (shown when no search query) ── */}
+        {!isSearching && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <p className="text-xs uppercase tracking-widest text-[#e1ff57] font-medium">Featured Players</p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="text-[10px] uppercase tracking-widest text-[#555555] border border-[#333333] px-2 py-0.5 rounded-full">
+                  2023/24 Season
+                </span>
                 {LEAGUE_FILTERS.map(league => (
                   <button
                     key={league}
@@ -168,8 +228,8 @@ export default function PlayersContent() {
             </div>
 
             {featuredLoading ? (
-              <div>
-                {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -179,32 +239,6 @@ export default function PlayersContent() {
               </div>
             )}
           </>
-        )}
-
-        {hasSearched && searchLoading && (
-          <div>
-            {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
-          </div>
-        )}
-
-        {hasSearched && searchError && (
-          <p className="text-center text-[#ff4444] py-16 text-sm">
-            Something went wrong. Please try again.
-          </p>
-        )}
-
-        {hasSearched && !searchLoading && !searchError && searchResults?.length === 0 && (
-          <p className="text-center text-[#999999] py-16 text-sm">
-            No players found for &ldquo;{debouncedQuery}&rdquo;
-          </p>
-        )}
-
-        {hasSearched && searchResults && searchResults.length > 0 && (
-          <div key={debouncedQuery}>
-            {searchResults.map((player, index) => (
-              <PlayerCard key={player.externalPlayerId} player={player} index={index} />
-            ))}
-          </div>
         )}
       </div>
     </main>

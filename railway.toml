@@ -1,0 +1,9 @@
+[build]
+builder = "nixpacks"
+buildCommand = "dotnet publish backend/ScoutMetrics.Api/ScoutMetrics.Api.csproj -c Release -o /app/publish"
+
+[deploy]
+startCommand = "dotnet /app/publish/ScoutMetrics.Api.dll"
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "on_failure"

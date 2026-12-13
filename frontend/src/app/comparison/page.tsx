@@ -164,8 +164,9 @@ function DrawerPlayerRow({ player, onPick }: DrawerPlayerRowProps) {
               src={player.photoUrl}
               alt={player.name}
               fill
+              sizes="40px"
+              quality={90}
               className="rounded-full object-cover border border-[#333333]"
-              
             />
           ) : (
             <div className="w-10 h-10 rounded-full bg-[#242424] border border-[#333333] flex items-center justify-center text-[#999999] font-bold text-sm">
@@ -231,8 +232,9 @@ function FilledHeroCard({ player, onClear, onAdd }: FilledHeroCardProps) {
               src={player.photoUrl}
               alt={player.name}
               fill
+              sizes="64px"
+              quality={90}
               style={{ objectFit: 'contain', objectPosition: 'center' }}
-              
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-[#999999] font-black text-xl">
@@ -254,7 +256,7 @@ function FilledHeroCard({ player, onClear, onAdd }: FilledHeroCardProps) {
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={onAdd}
-            className="text-xs text-[#999999] hover:text-white border border-[#333333] hover:border-[#555] px-3 py-1.5 rounded transition-colors"
+            className="text-xs text-[#999999] hover:text-white border border-[#333333] hover:border-[#555] px-3 py-1.5 rounded-xl transition-colors"
             aria-label="Change player"
           >
             Change
@@ -413,8 +415,9 @@ function PlayerNameHeader({ player }: { player: PlayerProfile }) {
             src={player.photoUrl}
             alt={player.name}
             fill
+            sizes="64px"
+            quality={90}
             className="rounded-full object-cover border-2 border-[#333333]"
-            
           />
         ) : (
           <div className="w-16 h-16 rounded-full bg-[#242424] border-2 border-[#333333] flex items-center justify-center text-[#999999] text-xl font-black">
@@ -495,7 +498,8 @@ function ComparisonContent() {
           ← Players
         </Link>
 
-        <p className="text-xs uppercase tracking-widest text-[#e1ff57] font-medium mb-6">Player Comparison</p>
+        <p className="text-xs uppercase tracking-widest text-[#e1ff57] font-medium mb-2">Player Comparison</p>
+        <p className="text-xs text-[#555555] uppercase tracking-widest mb-6">2023/24 Season · Side-by-side statistics</p>
 
         {/* Two hero cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
