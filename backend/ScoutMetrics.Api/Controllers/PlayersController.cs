@@ -30,8 +30,8 @@ public class PlayersController : ControllerBase
     {
         var query = !string.IsNullOrWhiteSpace(q) ? q : search;
 
-        if (string.IsNullOrWhiteSpace(query) || query.Length < 2)
-            return BadRequest(new { error = "search query must be at least 2 characters" });
+        if (string.IsNullOrWhiteSpace(query) || query.Length < 4)
+            return BadRequest(new { error = "search query must be at least 4 characters" });
 
         if (query.Length > 100)
             return BadRequest(new { error = "search query must be at most 100 characters" });

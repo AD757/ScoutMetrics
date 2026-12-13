@@ -110,8 +110,9 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
-// Swagger only in development
-if (app.Environment.IsDevelopment())
+// Swagger — always available locally, can be disabled in production via config
+var enableSwagger = app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? true;
+if (enableSwagger)
 {
     app.MapOpenApi();
 }
