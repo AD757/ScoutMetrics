@@ -1,0 +1,6 @@
+@ScoutMetrics.Api_HostAddress = http://localhost:5233
+
+GET {{ScoutMetrics.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
