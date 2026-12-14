@@ -1,0 +1,11 @@
+[phases.setup]
+nixPkgs = ["dotnet-sdk_10"]
+
+[phases.install]
+cmds = ["dotnet restore backend/ScoutMetrics.Api/ScoutMetrics.Api.csproj"]
+
+[phases.build]
+cmds = ["dotnet publish backend/ScoutMetrics.Api/ScoutMetrics.Api.csproj -c Release -o /app/publish"]
+
+[start]
+cmd = "dotnet /app/publish/ScoutMetrics.Api.dll"
